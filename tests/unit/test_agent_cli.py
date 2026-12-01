@@ -46,7 +46,7 @@ def test_cli_forwards_request_and_prints_the_answer(
             "1",
         ],
     )
-    monkeypatch.setattr(Foundry, "from_env", lambda: model)
+    monkeypatch.setattr("agent.__main__.configured_model", lambda: model)
     monkeypatch.setattr("agent.__main__.run", run)
 
     main()
