@@ -30,17 +30,42 @@ class Action(BaseModel):
 
 
 async def observe(
-    action: Action,
+    name: str,
     args: Item,
     call: CallTool,
     evidence: Evidence,
     trace: Callable[[str], None],
-) -> Item:
-    result = await call(action.name, args)
+) -> str:
+    result = await call(name, args)
     output = json.dumps(result)
     trace(f"Observation: {output}")
-    evidence.record(action.name, result)
-    return {"type": "function_call_output", "call_id": action.call_id, "output": output}
+    evidence.record(name, result)
+    return output
+
+
+async def _file_missing_review(
+    employee_id: str,
+    request: str,
+    evidence: Evidence,
+    available: list[Item],
+    call: CallTool,
+    trace: Callable[[str], None],
+) -> None:
+    if evidence.eligibility is None or evidence.eligibility.decision != "human_review":
+        return
+    if evidence.review_id is not None:
+        return
+
+    name = "flag_for_human_review"
+    if name not in {tool["name"] for tool in available}:
+        raise AgentError(f"Unavailable tool: {name}")
+    referral: Item = {}
+    evidence.bind(name, referral, employee_id, request)
+    trace(
+        "Recovery: Model drafted before filing the required review."
+        f"\nAction: {name} {json.dumps(referral)}"
+    )
+    await observe(name, referral, call, evidence, trace)
 
 
 async def run_agent_loop(
@@ -72,9 +97,11 @@ async def run_agent_loop(
         output = await respond(INSTRUCTIONS, history, available)
         calls = [item for item in output if item.get("type") == "function_call"]
         if not calls:
+            draft = message_text(output)
+            await _file_missing_review(employee_id, request, evidence, available, call, trace)
             return await reflect(
                 request,
-                message_text(output),
+                draft,
                 evidence.verified_response(),
                 respond,
                 trace,
@@ -104,9 +131,11 @@ async def run_agent_loop(
             raise AgentError("Expected tool arguments with a public purpose.")
         evidence.bind(action.name, args, employee_id, request)
         trace(f"Thought: {purpose}\nAction: {action.name} {json.dumps(args)}")
-        observation = await observe(action, args, call, evidence, trace)
+        observation = await observe(action.name, args, call, evidence, trace)
         history.extend(output)
-        history.append(observation)
+        history.append(
+            {"type": "function_call_output", "call_id": action.call_id, "output": observation}
+        )
     raise AgentError("Agent reached its turn limit before producing a draft.")
 
 
