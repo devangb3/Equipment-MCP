@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from agent.foundry import AgentError, Foundry, Item, ProviderUnavailable
+from agent.foundry import AgentError, Item, ProviderUnavailable
 from agent.providers import Failover, OpenRouter, configured_model, portable_history
 
 OUTPUT: list[Item] = [
@@ -222,51 +222,46 @@ def test_openrouter_fails_closed_on_invalid_response(
         asyncio.run(OpenRouter("vendor/model", "key").respond("check", [], []))
 
 
-@pytest.mark.parametrize("missing", ["OPENROUTER_API_KEY", "OPENROUTER_MODEL"])
-def test_openrouter_requires_explicit_credentials_and_model(
-    monkeypatch: pytest.MonkeyPatch, missing: str
-) -> None:
-    monkeypatch.setenv("OPENROUTER_API_KEY", "key")
-    monkeypatch.setenv("OPENROUTER_MODEL", "vendor/model")
-    monkeypatch.delenv(missing)
+def test_openrouter_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
-    with pytest.raises(ValueError, match=missing):
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        OpenRouter.from_env()
+
+
+def test_openrouter_requires_model_in_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "ignored/model")
+    monkeypatch.setattr("agent.providers.OPENROUTER_MODEL", "")
+
+    with pytest.raises(ValueError, match="src/agent/providers.py"):
         OpenRouter.from_env()
 
 
 @pytest.mark.parametrize(
-    "provider,fallback,expected",
+    "provider,expected",
     [
-        ("foundry", "", Foundry),
-        ("foundry", "openrouter", Failover),
-        ("openrouter", "", OpenRouter),
+        ("foundry", Failover),
+        ("openrouter", OpenRouter),
     ],
 )
 def test_provider_configuration(
-    monkeypatch: pytest.MonkeyPatch, provider: str, fallback: str, expected: type
+    monkeypatch: pytest.MonkeyPatch, provider: str, expected: type
 ) -> None:
     monkeypatch.setenv("MODEL_PROVIDER", provider)
-    monkeypatch.setenv("MODEL_FALLBACK_PROVIDER", fallback)
     monkeypatch.setenv("FOUNDRY_BASE_URL", "https://foundry.example")
     monkeypatch.setenv("FOUNDRY_API_KEY", "key")
     monkeypatch.setenv("FOUNDRY_MODEL", "deployment")
     monkeypatch.setenv("OPENROUTER_API_KEY", "key")
-    monkeypatch.setenv("OPENROUTER_MODEL", "vendor/model")
+    monkeypatch.setattr("agent.providers.OPENROUTER_MODEL", "vendor/model")
 
     model = configured_model()
 
     assert isinstance(model, expected)
 
 
-@pytest.mark.parametrize(
-    "provider,fallback",
-    [("unknown", ""), ("foundry", "unknown"), ("openrouter", "openrouter")],
-)
-def test_invalid_routing_configuration(
-    monkeypatch: pytest.MonkeyPatch, provider: str, fallback: str
-) -> None:
-    monkeypatch.setenv("MODEL_PROVIDER", provider)
-    monkeypatch.setenv("MODEL_FALLBACK_PROVIDER", fallback)
+def test_invalid_primary_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MODEL_PROVIDER", "unknown")
 
     with pytest.raises(ValueError, match="MODEL_"):
         configured_model()

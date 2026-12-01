@@ -1,4 +1,4 @@
-"""Opt-in OpenRouter routing and bounded, per-request provider failover."""
+"""OpenRouter routing and bounded, per-request provider failover."""
 
 import logging
 import os
@@ -11,6 +11,8 @@ from .foundry import AgentError, Foundry, Item, ProviderUnavailable, Response
 from .refinement import Respond
 
 logger = logging.getLogger(__name__)
+
+OPENROUTER_MODEL = "anthropic/claude-sonnet-5.5"  # Set your tool-capable OpenRouter model slug here.
 
 
 def portable_history(history: list[Item]) -> list[Item]:
@@ -51,13 +53,13 @@ class OpenRouter:
 
     @classmethod
     def from_env(cls) -> "OpenRouter":
-        def setting(name: str) -> str:
-            value = os.getenv(name, "").strip()
-            if not value:
-                raise ValueError(f"Set {name} in .env using .env.example.")
-            return value
-
-        return cls(setting("OPENROUTER_MODEL"), setting("OPENROUTER_API_KEY"))
+        key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        if not key:
+            raise ValueError("Set OPENROUTER_API_KEY in .env using .env.example.")
+        model = OPENROUTER_MODEL.strip()
+        if not model:
+            raise ValueError("Set OPENROUTER_MODEL in src/agent/providers.py.")
+        return cls(model, key)
 
     async def respond(
         self, instructions: str, history: list[Item], tools: list[Item]
@@ -129,19 +131,17 @@ class Failover:
             raise AgentError("Configured fallback model is unavailable.") from None
 
 
-def configured_model() -> Foundry | OpenRouter | Failover:
-    """Default to Foundry; external fallback requires an explicit configuration choice."""
+async def openrouter_fallback(
+    instructions: str, history: list[Item], tools: list[Item]
+) -> list[Item]:
+    return await OpenRouter.from_env().respond(instructions, history, tools)
+
+
+def configured_model() -> OpenRouter | Failover:
+    """Use OpenRouter directly or as the fallback for Foundry."""
     provider = os.getenv("MODEL_PROVIDER", "foundry").strip().casefold()
-    fallback = os.getenv("MODEL_FALLBACK_PROVIDER", "").strip().casefold()
-    if provider not in ("foundry", "openrouter"):
-        raise ValueError("MODEL_PROVIDER must be foundry or openrouter.")
-    if fallback not in ("", "openrouter") or (provider == "openrouter" and fallback):
-        raise ValueError(
-            "MODEL_FALLBACK_PROVIDER may only be openrouter with Foundry primary."
-        )
     if provider == "openrouter":
         return OpenRouter.from_env()
-    primary = Foundry.from_env()
-    if fallback:
-        return Failover(primary.respond, OpenRouter.from_env().respond)
-    return primary
+    if provider == "foundry":
+        return Failover(Foundry.from_env().respond, openrouter_fallback)
+    raise ValueError("MODEL_PROVIDER must be foundry or openrouter.")

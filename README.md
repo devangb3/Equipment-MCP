@@ -113,22 +113,14 @@ uv run --locked pytest -q -s tests/integration/test_agent.py
 
 ## OpenRouter and provider failover
 
-The agent defaults to Foundry. To use OpenRouter directly, set `MODEL_PROVIDER=openrouter`,
-`OPENROUTER_API_KEY`, and `OPENROUTER_MODEL` in `.env`. Choose a model that supports
-function tools. No Foundry credentials are needed in this mode.
+The agent defaults to Foundry. To use OpenRouter directly, set `MODEL_PROVIDER=openrouter` and
+`OPENROUTER_API_KEY` in `.env`.
 
-To keep Foundry primary and enable OpenRouter as a fallback:
-
-```dotenv
-MODEL_PROVIDER=foundry
-MODEL_FALLBACK_PROVIDER=openrouter
-OPENROUTER_API_KEY=your-key
-OPENROUTER_MODEL=vendor/tool-capable-model
-```
-
-Keep the existing Foundry settings as well. Setting the fallback is an explicit opt-in
-to send employee requests, public conversation messages, and tool observations to
-OpenRouter and its selected model provider. Merely adding an API key does not enable it.
+Foundry automatically falls back to OpenRouter on transient failures. Set
+`OPENROUTER_API_KEY` in `.env` for the fallback. The agent checks the key and
+model slug when it first needs OpenRouter. A switch sends employee requests,
+public conversation messages, and tool observations to OpenRouter aggregator and its selected
+model provider.
 Provider-private reasoning and message IDs are removed from OpenRouter history;
 tool call IDs and completed tool results are preserved. Both providers use `store=false`;
 that flag is not a guarantee of third-party retention policy. Check your organization's
