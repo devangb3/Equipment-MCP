@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Equipment MCP | Devang Borkar</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #201744;
+      --violet: #3024bc;
+      --lime: #e7fc5a;
+      --sky: #9ceaff;
+      --pink: #ff9bd2;
+      --white: #fff;
+      --content: 76rem;
+      font-family: "Avenir Next", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-snap-type: y proximity; }
+    body { margin: 0; background: var(--ink); color: var(--ink); }
+
+    .slide {
+      display: grid;
+      align-content: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: clamp(2rem, 6vw, 6rem) max(6vw, calc((100% - var(--content)) / 2));
+      scroll-snap-align: start;
+      font-size: clamp(1.05rem, 1.7vw, 1.5rem);
+      line-height: 1.45;
+    }
+
+    h1, h2, p, figure, dl, dd { margin: 0; }
+    h1, h2 {
+      font-weight: 800;
+      letter-spacing: -.055em;
+      line-height: 1.02;
+      text-wrap: balance;
+    }
+
+    h1 { font-size: clamp(3rem, 9vw, 8rem); }
+    h2 { font-size: clamp(2.25rem, 5.1vw, 4.75rem); }
+    p { max-width: 36ch; }
+    h1 + p, h2 + p { margin-top: .8em; }
+    a { color: inherit; text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+    .cover { background: var(--violet); color: var(--white); }
+    .cover h1 { max-width: 12ch; color: var(--lime); }
+    .cover p { max-width: 42ch; }
+    .byline {
+      width: fit-content;
+      margin-top: clamp(2rem, 6vw, 5rem);
+      padding-top: .7em;
+      border-top: 2px solid var(--lime);
+      font-size: .8em;
+      font-weight: 600;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-items: center;
+      gap: clamp(1.5rem, 4vw, 4rem);
+    }
+
+    .policy { background: var(--lime); }
+    .intervals {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: var(--violet);
+      color: var(--white);
+    }
+
+    .intervals div { padding: clamp(.9rem, 2.2vw, 1.75rem); }
+    .intervals div + div { border-left: 1px solid rgb(255 255 255 / .5); }
+    .intervals dt { font-size: .82em; font-weight: 600; }
+    .intervals dd { font-size: clamp(1rem, 2vw, 1.65rem); }
+    .intervals strong {
+      font-size: clamp(2.4rem, 6vw, 5rem);
+      letter-spacing: -.055em;
+      line-height: 1.12;
+    }
+
+    .context {
+      max-width: 64ch;
+      margin-top: clamp(1.5rem, 4vw, 3rem);
+      padding-top: .9em;
+      border-top: 1px solid rgb(32 23 68 / .45);
+      font-size: .75em;
+    }
+
+    .architecture {
+      padding-block: clamp(2rem, 5vh, 4rem);
+      background: var(--sky);
+    }
+
+    .architecture-diagram {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      gap: clamp(1rem, 3vw, 2.25rem);
+    }
+
+    .architecture-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: clamp(1.15rem, 2.4vw, 2rem);
+      min-width: 0;
+      padding: clamp(1rem, 3vw, 2.5rem);
+      border: 2px solid var(--violet);
+      background: rgb(255 255 255 / .24);
+    }
+
+    .architecture-panel--traced { border-style: dashed; }
+    .architecture-panel header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .35rem 1rem;
+    }
+
+    .architecture-panel h2 { font-size: clamp(1.65rem, 3.3vw, 3rem); }
+    .architecture-panel header span { font-size: .65em; font-weight: 600; }
+
+    .runtime-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(2.4rem, 5vw, 4.75rem) minmax(0, 1fr);
+      grid-template-areas:
+        "request       .           ."
+        "request-link  .           ."
+        "agent         client      server"
+        "draft-link    .           storage-link"
+        "reflection    .           storage"
+        "reply-link    .           ."
+        "reply         .           .";
+    }
+
+    .eval-flow {
+      display: grid;
+      align-content: center;
+      width: min(100%, 20rem);
+      margin-inline: auto;
+    }
+
+    .architecture-node {
+      display: grid;
+      align-content: center;
+      gap: .3em;
+      min-height: clamp(3rem, 5vw, 4.25rem);
+      padding: .55em .45em;
+      border: 1px solid var(--violet);
+      background: var(--white);
+      font-size: clamp(.9rem, 1.8vw, 1.45rem);
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    .architecture-node--primary { background: var(--violet); color: var(--white); }
+    .architecture-node--input { background: var(--lime); }
+    .architecture-node--endpoint { border-radius: 2rem; }
+    .node-detail { font-size: .72em; font-weight: 500; line-height: 1.25; }
+
+    .mcp-link {
+      display: grid;
+      grid-template-rows: 1fr auto 1fr;
+      text-align: center;
+    }
+
+    .mcp-link .flow-label { align-self: end; padding: 0 .2em .35em; }
+    .flow-label { font-size: .65em; font-weight: 600; line-height: 1.25; }
+
+    .flow-arrow {
+      position: relative;
+      justify-self: center;
+      width: 2px;
+      height: clamp(1.25rem, 2vw, 2rem);
+      background: var(--violet);
+      color: var(--violet);
+    }
+
+    .flow-arrow::before, .flow-arrow::after {
+      position: absolute;
+      left: 50%;
+      translate: -50% 0;
+      border-inline: 4px solid transparent;
+    }
+
+    .flow-arrow--both::before {
+      content: "";
+      top: 0;
+      border-bottom: 6px solid currentColor;
+    }
+
+    .flow-arrow--down::after, .flow-arrow--both::after {
+      content: "";
+      bottom: 0;
+      border-top: 6px solid currentColor;
+    }
+
+    .flow-arrow--across { width: 100%; height: 2px; }
+    .flow-arrow--across::before, .flow-arrow--across::after {
+      content: "";
+      top: 50%;
+      translate: 0 -50%;
+      border: 0;
+      border-block: 4px solid transparent;
+    }
+
+    .flow-arrow--across::before { left: 0; border-right: 6px solid currentColor; }
+    .flow-arrow--across::after {
+      right: 0;
+      left: auto;
+      border-left: 6px solid currentColor;
+    }
+
+    .eval-connector {
+      display: grid;
+      justify-items: center;
+      text-align: center;
+    }
+
+    .eval-connector .flow-label { padding-block: .15em; }
+    .eval-grading .architecture-node + .architecture-node { border-top-color: rgb(255 255 255 / .45); }
+
+    .operating-cost { background: var(--pink); }
+    .cost-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: clamp(1.25rem, 3vw, 2.75rem);
+      border-block: 1px solid rgb(32 23 68 / .45);
+    }
+
+    .cost-metrics div { padding: .75em clamp(.65rem, 2.5vw, 2rem); }
+    .cost-metrics div:first-child { padding-left: 0; }
+    .cost-metrics div + div { border-left: 1px solid rgb(32 23 68 / .45); }
+    .cost-metrics dt { font-size: .82em; font-weight: 600; }
+    .cost-metrics dd {
+      color: var(--violet);
+      font-size: clamp(2rem, 6vw, 5rem);
+      font-weight: 800;
+      letter-spacing: -.055em;
+      line-height: 1.1;
+    }
+
+    @media (max-width: 54rem) {
+      .split { grid-template-columns: 1fr; }
+      .cover h1 { font-size: clamp(3rem, 12vw, 6rem); }
+    }
+
+    @media screen and (max-width: 44rem) {
+      .architecture-diagram { grid-template-columns: 1fr; }
+      .eval-flow { width: 100%; }
+      .cost-metrics { grid-template-columns: 1fr; }
+      .cost-metrics div, .cost-metrics div:first-child { padding: .6em 0; }
+      .cost-metrics div + div {
+        border-top: 1px solid rgb(32 23 68 / .45);
+        border-left: 0;
+      }
+    }
+
+    @media print {
+      * { print-color-adjust: exact; }
+      @page { size: landscape; margin: 0; }
+      .slide { min-height: 100vh; break-inside: avoid; }
+      .slide + .slide { break-before: page; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="slide cover" aria-labelledby="cover-title">
+      <h1 id="cover-title">“Can I get a new laptop?”</h1>
+      <p>IT assistant agent handling employee requests
+      <footer class="byline">Devang Borkar</footer>
+    </section>
+
+    <section class="slide policy" aria-labelledby="policy-title">
+      <div class="split">
+        <div>
+          <h2 id="policy-title">How old is your laptop?</h2>
+          <p>The assistant looks up when you got it and checks the rule for your role. If you’re early, it tells you the date you’ll qualify.</p>
+        </div>
+        <dl class="intervals" aria-label="Laptop replacement policy">
+          <div>
+            <dt>Standard employee</dt>
+            <dd>Every <strong>4</strong> years</dd>
+          </div>
+          <div>
+            <dt>Manager</dt>
+            <dd>Every <strong>2</strong> years</dd>
+          </div>
+        </dl>
+      </div>
+      <p class="context">After West Virginia University automated some low-risk approvals, its average IT purchase request went from <strong>8 days to 3</strong>. <a href="https://enews.wvu.edu/articles/2026/06/22/new-visual-tracker-in-it-purchase-request-process-shows-status-of-all-required-approvals">WVU’s report</a></p>
+    </section>
+
+    <section class="slide architecture" aria-label="Equipment MCP architecture">
+      <figure class="architecture-diagram">
+        <div class="architecture-panel architecture-panel--traced">
+          <header>
+            <h2>Request flow</h2>
+            <span>OpenTelemetry → Arize Phoenix</span>
+          </header>
+          <div class="runtime-flow" role="img" aria-label="An employee request enters the ReAct agent. The MCP client connects it to the server, which checks policy and files IT reviews using SQLite. The agent checks and rewrites its draft against tool evidence before returning a decision with a next eligible date or review ID when applicable. OpenTelemetry sends agent and server traces to Arize Phoenix when enabled.">
+            <div class="architecture-node architecture-node--input architecture-node--endpoint" style="grid-area: request">Employee request</div>
+            <span class="flow-arrow flow-arrow--down" style="grid-area: request-link"></span>
+            <div class="architecture-node architecture-node--primary" style="grid-area: agent">
+              <strong>ReAct agent</strong>
+              <span class="node-detail">One tool call per turn</span>
+            </div>
+            <div class="mcp-link" style="grid-area: client">
+              <span class="flow-label">MCP client</span>
+              <span class="flow-arrow flow-arrow--across"></span>
+            </div>
+            <div class="architecture-node" style="grid-area: server">
+              <strong>MCP server</strong>
+              <span class="node-detail">Eligibility checks &amp; IT referrals</span>
+            </div>
+            <span class="flow-arrow flow-arrow--both" style="grid-area: storage-link"></span>
+            <div class="architecture-node" style="grid-area: storage">
+              <strong>SQLite</strong>
+              <span class="node-detail">Employees, equipment &amp; case records</span>
+            </div>
+            <span class="flow-arrow flow-arrow--down" style="grid-area: draft-link"></span>
+            <div class="architecture-node" style="grid-area: reflection">
+              <strong>Reflection</strong>
+              <span class="node-detail">Checks draft against tool evidence</span>
+            </div>
+            <span class="flow-arrow flow-arrow--down" style="grid-area: reply-link"></span>
+            <div class="architecture-node architecture-node--endpoint" style="grid-area: reply">
+              <strong>Employee reply</strong>
+              <span class="node-detail">Decision, next date or case ID</span>
+            </div>
+          </div>
+        </div>
+        <div class="architecture-panel">
+          <header><h2>Offline evals</h2></header>
+          <div class="eval-flow" role="img" aria-label="The offline evaluation runs 25 cases through the agent with isolated SQLite fixtures. Each run captures the tool trace, reply and database changes. Rule-based checks verify tool calls and saved review cases. An LLM judge grades the response for accuracy and grounding. Both must pass.">
+            <div class="architecture-node architecture-node--input">
+              <strong>25 test cases</strong>
+              <span class="node-detail">Isolated SQLite databases</span>
+            </div>
+            <div class="eval-connector">
+              <span class="flow-arrow"></span>
+              <span class="flow-label">Capture tool trace, reply &amp; DB changes</span>
+              <span class="flow-arrow flow-arrow--down"></span>
+            </div>
+            <div class="eval-grading">
+              <div class="architecture-node architecture-node--primary">
+                <strong>Rule-based checks</strong>
+                <span class="node-detail">Tool calls, saved cases &amp; IDs</span>
+              </div>
+              <div class="architecture-node architecture-node--primary">
+                <strong>LLM-as-judge</strong>
+                <span class="node-detail">Reply accuracy &amp; grounding</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </figure>
+    </section>
+
+    <section class="slide operating-cost" aria-labelledby="cost-title">
+      <h2 id="cost-title">What does it cost to run?</h2>
+      <dl class="cost-metrics" aria-label="Reply time and model costs">
+        <div>
+          <dt>Median time to reply</dt>
+          <dd>13 sec</dd>
+        </div>
+        <div>
+          <dt>Average model cost per request</dt>
+          <dd>3.2¢</dd>
+        </div>
+        <div>
+          <dt>Model cost at 1,000 requests a month</dt>
+          <dd>~$32</dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const slideSteps = {
+      ArrowDown: 1, ArrowRight: 1, PageDown: 1,
+      ArrowUp: -1, ArrowLeft: -1, PageUp: -1,
+    };
+
+    addEventListener('keydown', event => {
+      const step = slideSteps[event.key];
+      if (!step || event.altKey || event.metaKey || event.ctrlKey) return;
+
+      const current = slides.reduce((closest, slide, index) => {
+        const distance = Math.abs(slide.getBoundingClientRect().top);
+        return distance < Math.abs(slides[closest].getBoundingClientRect().top) ? index : closest;
+      }, 0);
+      const next = Math.min(slides.length - 1, Math.max(0, current + step));
+      if (next === current) return;
+
+      event.preventDefault();
+      slides[next].scrollIntoView();
+    });
+  </script>
+</body>
+</html>
