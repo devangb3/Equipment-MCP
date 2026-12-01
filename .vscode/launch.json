@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Equipment agent",
+        "type": "debugpy",
+        "request": "launch",
+        "module": "agent",
+        "python": "${workspaceFolder}/.venv/bin/python",
+        "cwd": "${workspaceFolder}",
+        "envFile": "${workspaceFolder}/.env",
+        "args": ["M2", "Please refresh my laptop."],
+        "console": "integratedTerminal"
+      }
+    ]
+}

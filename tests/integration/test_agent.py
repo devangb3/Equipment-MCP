@@ -50,14 +50,13 @@ class FixtureModel:
         else:
             previous = None
         if previous is None:
-            name, args = "get_employee_info", {"employee_id": request["employee_id"]}
+            name, args = "get_employee_info", {}
         elif previous == "get_employee_info" and "role" in observation:
             name, args = "get_policy_limits", {"role": observation["role"]}
         elif previous in ("get_employee_info", "get_policy_limits"):
             name, args = (
                 "check_request_eligibility",
                 {
-                    "employee_id": request["employee_id"],
                     "item": self.item,
                     "intent": self.intent,
                 },
@@ -66,7 +65,6 @@ class FixtureModel:
             name, args = (
                 "flag_for_human_review",
                 {
-                    "employee_id": request["employee_id"],
                     "request": request["request"],
                     "reason": observation["reason"],
                 },
@@ -161,6 +159,33 @@ async def test_agent_outcome(
         # A recent January issue keeps this denial independent of the run date.
         expected = f"Denied. Laptop refresh interval has not elapsed. Next eligible date: {today.year + 4}-01-01."
     assert (answer, cases) == (expected, expected_cases)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_draft_before_referral_files_one_review(
+    equipment_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    request = "Please refresh my laptop."
+    model = FixtureModel("laptop", "routine")
+
+    async def respond(
+        instructions: str, history: list[Item], tools: list[Item]
+    ) -> list[Item]:
+        output = await model.respond(instructions, history, tools)
+        if output[0].get("name") == "flag_for_human_review":
+            return message("Your request needs human review.")
+        return output
+
+    answer = await run(equipment_url, "M2", request, respond)
+
+    with sqlite3.connect(tmp_path / "equipment.sqlite3") as db:
+        cases = db.execute("SELECT employee_id, request, reason FROM human_review").fetchall()
+    assert (answer, cases, "Recovery:" in capsys.readouterr().out) == (
+        "Referred for human review (R1). Missing laptop issue date.",
+        [("M2", request, "Missing laptop issue date")],
+        True,
+    )
 
 
 @pytest.mark.anyio

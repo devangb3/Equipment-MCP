@@ -197,6 +197,23 @@ button, summary { cursor: pointer; }
 .record-head .badge { font-size: .75rem; }
 .detail, .record-json { margin-top: 22px; }
 .detail h4 { margin-bottom: 8px; font-size: .9rem; }
+.expected-card { max-width: 74ch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.expected-facts {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px 16px;
+  margin: 0;
+  padding: 14px 16px;
+}
+.expected-facts dt { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.expected-facts dd { margin: 0; }
+.expected-facts .decision { justify-self: start; padding: 1px 8px; border-radius: 5px; font-size: .8rem; font-weight: 700; }
+.decision.approve { background: #e8f4ed; color: var(--passed); }
+.decision.deny { background: #f9e9ee; color: var(--failed); }
+.decision.human_review { background: #fff0d9; color: #77470e; }
+.expected-rubric { background: #f6f1fa; border-top: 1px solid var(--line); padding: 10px 16px 10px 32px; }
+.expected-rubric li::marker { color: var(--accent); }
 .employee { margin-bottom: 3px; font-weight: 650; }
 .prose { max-width: 74ch; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .response { padding: 11px 13px; background: #f6f1fa; border-inline-start: 3px solid #9c76bd; border-radius: 0 6px 6px 0; }

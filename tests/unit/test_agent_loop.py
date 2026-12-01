@@ -93,8 +93,10 @@ def test_tool_call_without_a_public_purpose_is_rejected(arguments: str) -> None:
         )
 
 
-def test_turn_limit_stops_an_open_investigation() -> None:
+@pytest.mark.parametrize("override", [None, 3])
+def test_turn_limit_stops_an_open_investigation(override: int | None) -> None:
     calls = 0
+    options = {} if override is None else {"max_turns": override}
 
     async def respond(
         instructions: str, history: list[Item], tools: list[Item]
@@ -114,14 +116,23 @@ def test_turn_limit_stops_an_open_investigation() -> None:
     try:
         asyncio.run(
             run_agent_loop(
-                "S1", "I need a monitor.", respond, TOOLS, lookup, lambda _: None
+                "S1",
+                "I need a monitor.",
+                respond,
+                TOOLS,
+                lookup,
+                lambda _: None,
+                **options,
             )
         )
         outcome = None
     except AgentError as error:
         outcome = (str(error), calls)
 
-    assert outcome == ("Agent reached its turn limit before producing a draft.", 10)
+    assert outcome == (
+        "Agent reached its turn limit before producing a draft.",
+        10 if override is None else override,
+    )
 
 
 @pytest.mark.parametrize(
