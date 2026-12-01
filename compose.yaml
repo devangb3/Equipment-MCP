@@ -2,3 +2,16 @@ services:
   test:
     build: .
     network_mode: none
+  phoenix:
+    image: arizephoenix/phoenix:version-21.1.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:6006:6006"
+    environment:
+      PHOENIX_ENABLE_AUTH: "false"
+      PHOENIX_WORKING_DIR: /mnt/data
+    volumes:
+      - phoenix-data:/mnt/data
+
+volumes:
+  phoenix-data:

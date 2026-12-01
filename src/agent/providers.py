@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 import httpx
 from pydantic import ValidationError
 
+from equipment_telemetry import operation, record_value
+
 from .foundry import AgentError, Foundry, Item, ProviderUnavailable, Response
 from .refinement import Respond
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("equipment.providers")
 
 OPENROUTER_MODEL = "anthropic/claude-sonnet-5.5"  # Set your tool-capable OpenRouter model slug here.
 
@@ -64,32 +66,41 @@ class OpenRouter:
     async def respond(
         self, instructions: str, history: list[Item], tools: list[Item]
     ) -> list[Item]:
-        body = {
-            "model": self.model,
-            "instructions": instructions,
-            "input": portable_history(history),
-            "tools": tools,
-            "parallel_tool_calls": False,
-            "store": False,
-        }
-        async with httpx.AsyncClient(timeout=120) as client:
-            response = await client.post(
-                "https://openrouter.ai/api/v1/responses",
-                json=body,
-                headers={"Authorization": f"Bearer {self.key}"},
-            )
-            response.raise_for_status()
-        try:
-            result = Response.model_validate_json(response.content)
-        except ValidationError:
-            raise AgentError(
-                "OpenRouter returned an invalid response envelope."
-            ) from None
-        if result.status != "completed" or not result.output:
-            raise AgentError(
-                "OpenRouter did not return a completed, nonempty response."
-            )
-        return result.output
+        with operation("openrouter.respond", "LLM", attributes={"llm.model_name": self.model}) as span:
+            body = {
+                "model": self.model,
+                "instructions": instructions,
+                "input": portable_history(history),
+                "tools": tools,
+                "parallel_tool_calls": False,
+                "store": False,
+            }
+            if span.is_recording():
+                record_value(span, "input", {
+                    "instructions": instructions,
+                    "input": [item for item in body["input"] if item.get("type") != "reasoning"],
+                    "tools": tools,
+                })
+            async with httpx.AsyncClient(timeout=120) as client:
+                response = await client.post(
+                    "https://openrouter.ai/api/v1/responses",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self.key}"},
+                )
+                response.raise_for_status()
+            try:
+                result = Response.model_validate_json(response.content)
+            except ValidationError:
+                raise AgentError(
+                    "OpenRouter returned an invalid response envelope."
+                ) from None
+            if result.status != "completed" or not result.output:
+                raise AgentError(
+                    "OpenRouter did not return a completed, nonempty response."
+                )
+            if span.is_recording():
+                record_value(span, "output", [item for item in result.output if item.get("type") != "reasoning"])
+            return result.output
 
 
 def transient(error: Exception) -> bool:

@@ -3,6 +3,8 @@
 import json
 from collections.abc import Awaitable, Callable
 
+from equipment_telemetry import operation
+
 from .config import DEFAULT_MAX_REVISIONS
 from .foundry import Item, message_text
 
@@ -30,29 +32,30 @@ async def reflect(
     investigation: list[str],
     max_revisions: int = DEFAULT_MAX_REVISIONS,
 ) -> str:
-    attempts: list[dict[str, str]] = [{"draft": draft}]
-    context: dict[str, object] = {
-        "request": request,
-        "verified_decision": verified,
-        "investigation": investigation,
-        "attempts": attempts,
-    }
+    with operation("agent.reflect", "CHAIN"):
+        attempts: list[dict[str, str]] = [{"draft": draft}]
+        context: dict[str, object] = {
+            "request": request,
+            "verified_decision": verified,
+            "investigation": investigation,
+            "attempts": attempts,
+        }
 
-    trace(f"Draft: {draft}")
-    for revision in range(max_revisions + 1):
-        feedback = await ask(FEEDBACK, context, respond)
-        trace(f"Reflection: {feedback}")
-        if feedback == "CONFIRM":
-            return draft
-        if revision == max_revisions:
-            break
-        attempts[-1]["feedback"] = feedback
-        draft = await ask(REVISE, context, respond)
-        attempts.append({"draft": draft})
-        trace(f"Revision {revision + 1}: {draft}")
+        trace(f"Draft: {draft}")
+        for revision in range(max_revisions + 1):
+            feedback = await ask(FEEDBACK, context, respond)
+            trace(f"Reflection: {feedback}")
+            if feedback == "CONFIRM":
+                return draft
+            if revision == max_revisions:
+                break
+            attempts[-1]["feedback"] = feedback
+            draft = await ask(REVISE, context, respond)
+            attempts.append({"draft": draft})
+            trace(f"Revision {revision + 1}: {draft}")
 
-    trace("Revision limit reached. Using the verified tool decision.")
-    return verified
+        trace("Revision limit reached. Using the verified tool decision.")
+        return verified
 
 
 async def ask(instructions: str, context: dict[str, object], respond: Respond) -> str:

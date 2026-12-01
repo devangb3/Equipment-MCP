@@ -148,3 +148,23 @@ uv run --locked --env-file .env python -m evals.run run
 ```
 
 The command captures and grades each case and saves one JSONL file in `evals/results/`. Open it in the [local results viewer](evals/ui/README.md).
+
+## Observability -- Local Phoenix tracing and logs
+
+Start Phoenix from the repository root with `docker compose up -d phoenix`.
+Export the following setting in **both** the server and agent terminals before
+starting them, or enable it in the env file you pass to both processes.
+
+```sh
+export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:6006/v1/traces
+```
+
+Run the server and agent as usual. Open [local Phoenix](http://127.0.0.1:6006)
+and select the **equipment-mcp** project. Each request contains model attempts,
+MCP tool calls with their server-side execution, and reflection. Application
+logs on stderr carry the active trace and span IDs. Open a model span to read its instructions, conversation, tool definitions, and response.
+Open a tool span to inspect its arguments and returned employee or policy record.
+Phoenix persists these inputs and outputs in the configured trace store. The existing CLI transcript still prints to stdout.
+
+Unset the endpoint to disable export. Stop Phoenix with
+`docker compose stop phoenix`. Its named volume retains traces across restarts.

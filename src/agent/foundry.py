@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from equipment_telemetry import operation, record_value
+
 type Item = dict[str, object]
 
 
@@ -60,38 +62,47 @@ class Foundry:
     async def respond(
         self, instructions: str, history: list[Item], tools: list[Item]
     ) -> list[Item]:
-        body = {
-            "model": self.model,
-            "instructions": instructions,
-            "input": history,
-            "tools": tools,
-            # Each action can depend on the preceding MCP observation.
-            "parallel_tool_calls": False,
-            "store": False,
-            # Replay opaque reasoning items with tool results in stateless mode.
-            "include": ["reasoning.encrypted_content"],
-        }
-        if self.prompt_cache_key:
-            body["prompt_cache_key"] = self.prompt_cache_key
-        async with httpx.AsyncClient(timeout=120) as client:
+        with operation("foundry.respond", "LLM", attributes={"llm.model_name": self.model}) as span:
+            body = {
+                "model": self.model,
+                "instructions": instructions,
+                "input": history,
+                "tools": tools,
+                # Each action can depend on the preceding MCP observation.
+                "parallel_tool_calls": False,
+                "store": False,
+                # Replay opaque reasoning items with tool results in stateless mode.
+                "include": ["reasoning.encrypted_content"],
+            }
+            if self.prompt_cache_key:
+                body["prompt_cache_key"] = self.prompt_cache_key
+            if span.is_recording():
+                record_value(span, "input", {
+                    "instructions": instructions,
+                    "input": [item for item in body["input"] if item.get("type") != "reasoning"],
+                    "tools": tools,
+                })
+            async with httpx.AsyncClient(timeout=120) as client:
+                try:
+                    response = await client.post(
+                        self.url, json=body, headers={"api-key": self.key}
+                    )
+                except httpx.ConnectError as error:
+                    raise ProviderUnavailable(
+                        "Could not connect to the configured Foundry endpoint."
+                    ) from error
+                response.raise_for_status()
             try:
-                response = await client.post(
-                    self.url, json=body, headers={"api-key": self.key}
-                )
-            except httpx.ConnectError as error:
-                raise ProviderUnavailable(
-                    "Could not connect to the configured Foundry endpoint."
-                ) from error
-            response.raise_for_status()
-        try:
-            result = Response.model_validate_json(response.content)
-        except ValidationError:
-            raise AgentError("Foundry returned an invalid response envelope.") from None
-        if result.status != "completed":
-            raise AgentError(f"Foundry response status was {result.status}.")
-        if not result.output:
-            raise AgentError("Foundry returned an empty response.")
-        return result.output
+                result = Response.model_validate_json(response.content)
+            except ValidationError:
+                raise AgentError("Foundry returned an invalid response envelope.") from None
+            if result.status != "completed":
+                raise AgentError(f"Foundry response status was {result.status}.")
+            if not result.output:
+                raise AgentError("Foundry returned an empty response.")
+            if span.is_recording():
+                record_value(span, "output", [item for item in result.output if item.get("type") != "reasoning"])
+            return result.output
 
 
 def message_text(output: list[Item]) -> str:
