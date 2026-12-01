@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from agent.foundry import Item
 from agent.refinement import FEEDBACK, REVISE, reflect
 
@@ -60,8 +62,12 @@ def test_revisions_keep_feedback_and_recheck_the_latest_draft() -> None:
     )
 
 
-def test_persistently_rejected_revisions_return_verified_decision() -> None:
+@pytest.mark.parametrize("override", [None, 1, 0])
+def test_persistently_rejected_revisions_return_verified_decision(
+    override: int | None,
+) -> None:
     calls = []
+    options = {} if override is None else {"max_revisions": override}
 
     async def respond(
         prompt: str, history: list[Item], tools: list[Item]
@@ -71,7 +77,17 @@ def test_persistently_rejected_revisions_return_verified_decision() -> None:
         return [{"type": "message", "content": [{"type": "output_text", "text": text}]}]
 
     answer = asyncio.run(
-        reflect("Second laptop", "Approved.", "Review R1.", respond, lambda _: None)
+        reflect(
+            "Second laptop",
+            "Approved.",
+            "Review R1.",
+            respond,
+            lambda _: None,
+            **options,
+        )
     )
 
-    assert (answer, calls) == ("Review R1.", [FEEDBACK, REVISE] * 3 + [FEEDBACK])
+    assert (answer, calls) == (
+        "Review R1.",
+        [FEEDBACK, REVISE] * (3 if override is None else override) + [FEEDBACK],
+    )
