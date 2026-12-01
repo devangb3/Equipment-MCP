@@ -5,28 +5,15 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from equipment_telemetry import operation, record_value
 
-type Item = dict[str, object]
-
-
-class AgentError(RuntimeError):
-    """The agent could not produce a grounded decision."""
-
-
-class ProviderUnavailable(AgentError):
-    """The provider could not be reached; a configured alternative may be tried."""
-
-
-class Response(BaseModel):
-    status: str
-    output: list[Item]
+from .provider import AgentError, Item, Provider, ProviderUnavailable, Response
 
 
 @dataclass(frozen=True)
-class Foundry:
+class Foundry(Provider):
     url: str
     model: str
     key: str = field(repr=False)
@@ -103,19 +90,3 @@ class Foundry:
             if span.is_recording():
                 record_value(span, "output", [item for item in result.output if item.get("type") != "reasoning"])
             return result.output
-
-
-def message_text(output: list[Item]) -> str:
-    parts = [
-        part["text"]
-        for item in output
-        if item.get("type") == "message"
-        and isinstance(content := item.get("content"), list)
-        for part in content
-        if isinstance(part, dict)
-        and part.get("type") == "output_text"
-        and isinstance(part.get("text"), str)
-    ]
-    if not (text := "\n".join(parts).strip()):
-        raise AgentError("Foundry returned no response text.")
-    return text

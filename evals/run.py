@@ -17,9 +17,9 @@ from opentelemetry.trace import StatusCode
 
 from agent.__main__ import describe_failure
 from agent.client import bind_call, discover
-from agent.foundry import AgentError, Foundry, Item
+from agent.foundry import Foundry
 from agent.loop import run_agent_loop
-from agent.refinement import Respond
+from agent.provider import AgentError, Item, Respond
 from equipment_telemetry import configure, operation, record_value
 from server.__main__ import create_server
 from server.database import connect, initialize

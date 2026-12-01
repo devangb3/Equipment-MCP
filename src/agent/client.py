@@ -9,8 +9,8 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 from equipment_telemetry import operation, record_value
 
-from .foundry import AgentError, Item
 from .loop import CallTool
+from .provider import AgentError, Item
 
 TOOLS = {
     "get_employee_info",

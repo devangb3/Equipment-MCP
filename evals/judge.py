@@ -18,8 +18,8 @@ from pydantic import (
     computed_field,
 )
 
-from agent.foundry import AgentError, Foundry, message_text
-from agent.refinement import Respond
+from agent.foundry import Foundry
+from agent.provider import AgentError, Respond, message_text
 from equipment_telemetry import configure, operation, record_value
 
 from .cases import CASES_BY_ID

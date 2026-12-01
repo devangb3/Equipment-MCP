@@ -14,7 +14,8 @@ from mcp import ClientSession
 from mcp.server.fastmcp import FastMCP
 
 from agent.__main__ import run
-from agent.foundry import Foundry, Item
+from agent.foundry import Foundry
+from agent.provider import Item
 from agent.refinement import FEEDBACK, REVISE
 from evals import run as eval_run
 from evals.cases import CASES_BY_ID
@@ -368,7 +369,8 @@ async def test_http_provider_failover_preserves_tool_receipts(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent.providers import Failover, OpenRouter
+    from agent.openrouter import OpenRouter
+    from agent.providers import Failover
 
     case = CASES_BY_ID["ledger-c"]
     services = eval_run.prepare(case, tmp_path / "equipment.sqlite3")

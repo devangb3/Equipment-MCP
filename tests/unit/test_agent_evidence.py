@@ -4,7 +4,7 @@ from typing import Literal
 import pytest
 
 from agent.evidence import Evidence
-from agent.foundry import AgentError, Item
+from agent.provider import AgentError, Item
 from server.models.requests import Eligibility
 
 TODAY = date(2026, 5, 10)

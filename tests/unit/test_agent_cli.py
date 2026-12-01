@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from agent.__main__ import describe_failure, main
-from agent.foundry import AgentError, Foundry
+from agent.foundry import Foundry
+from agent.provider import AgentError
 
 
 @pytest.mark.parametrize(

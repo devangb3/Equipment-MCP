@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from agent.foundry import AgentError, Item
 from agent.loop import run_agent_loop
+from agent.provider import AgentError, Item
 
 TOOLS: list[Item] = [{"name": "get_employee_info"}]
 

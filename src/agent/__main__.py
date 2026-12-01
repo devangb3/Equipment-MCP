@@ -11,8 +11,8 @@ from equipment_telemetry import configure, operation, record_value
 
 from .client import bind_call, discover
 from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
-from .foundry import AgentError
-from .loop import Respond, run_agent_loop
+from .loop import run_agent_loop
+from .provider import AgentError, Respond
 from .providers import configured_model
 
 

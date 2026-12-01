@@ -12,7 +12,7 @@ from mcp.types import (
 )
 
 from agent.client import discover, execute_tool
-from agent.foundry import AgentError, Item
+from agent.provider import AgentError, Item
 
 
 def tool(name: str, *required: str) -> Tool:

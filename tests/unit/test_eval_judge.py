@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from agent.foundry import Foundry, Item
+from agent.foundry import Foundry
+from agent.provider import Item
 from evals.cases import CASES_BY_ID
 from evals.checks import Run
 from evals.judge import Finding, grade
