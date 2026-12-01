@@ -20,6 +20,7 @@ from agent.client import bind_call, discover
 from agent.foundry import Foundry
 from agent.loop import run_agent_loop
 from agent.provider import AgentError, Item, Respond
+from agent.providers import respond_with_openrouter
 from equipment_telemetry import configure, operation, record_value
 from server.__main__ import create_server
 from server.database import connect, initialize
@@ -107,6 +108,7 @@ async def capture(
                 await discover(session),
                 bind_call(session),
                 trace.append,
+                summary_respond=respond_with_openrouter,
             )
     except (ExceptionGroup, AgentError, ValueError, httpx.HTTPError) as error:
         result["error"] = describe_failure(error)

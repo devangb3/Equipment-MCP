@@ -52,7 +52,7 @@ class Failover(Provider):
             raise AgentError("Configured fallback model is unavailable.") from None
 
 
-async def openrouter_fallback(
+async def respond_with_openrouter(
     instructions: str, history: list[Item], tools: list[Item]
 ) -> list[Item]:
     return await OpenRouter.from_env().respond(instructions, history, tools)
@@ -64,5 +64,5 @@ def configured_model() -> Provider:
     if provider == "openrouter":
         return OpenRouter.from_env()
     if provider == "foundry":
-        return Failover(Foundry.from_env().respond, openrouter_fallback)
+        return Failover(Foundry.from_env().respond, respond_with_openrouter)
     raise ValueError("MODEL_PROVIDER must be foundry or openrouter.")

@@ -9,6 +9,7 @@ from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
 from .evidence import Evidence
 from .provider import AgentError, Item, Respond, message_text
 from .refinement import reflect
+from .summarization import TraceSummaryError, summarize_trace
 
 type CallTool = Callable[[str, Item], Awaitable[Item]]
 INSTRUCTIONS = """Investigate this single equipment request using one tool per turn.
@@ -79,6 +80,7 @@ async def run_agent_loop(
     call: CallTool,
     trace: Callable[[str], None] = print,
     *,
+    summary_respond: Respond,
     max_turns: int = DEFAULT_MAX_TURNS,
     max_revisions: int = DEFAULT_MAX_REVISIONS,
 ) -> str:
@@ -108,13 +110,20 @@ async def run_agent_loop(
         if not calls:
             draft = message_text(output)
             await _file_missing_review(employee_id, request, evidence, available, call, record_step)
+            verified = evidence.verified_response()
+            try:
+                summary = await summarize_trace(investigation, summary_respond)
+            except TraceSummaryError:
+                trace("Trace summary unavailable. Using the verified tool decision.")
+                return verified
+            trace(f"Summary: {summary}")
             return await reflect(
                 request,
                 draft,
-                evidence.verified_response(),
+                verified,
                 respond,
                 trace,
-                investigation=investigation,
+                summary=summary,
                 max_revisions=max_revisions,
             )
         if len(calls) != 1:

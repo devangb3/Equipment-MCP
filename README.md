@@ -79,7 +79,8 @@ uv run --locked python -m server.resolve_review --database equipment.sqlite3 R1 
 ## Run the ReAct agent MCP CLient
 
 Start the equipment MCP server as shown above. Copy `.env.example` to `.env` and set
-`FOUNDRY_BASE_URL`, `FOUNDRY_MODEL` (deployment name), and `FOUNDRY_API_KEY`.
+`FOUNDRY_BASE_URL`, `FOUNDRY_MODEL` (deployment name), `FOUNDRY_API_KEY`, and
+`OPENROUTER_API_KEY` for the trace summarizer.
 
 In a second terminal, supply the employee ID and the request in their own words.
 
@@ -93,10 +94,12 @@ investigation loop.
 
 Each turn prints the model's brief action purpose under `Thought`, the MCP call under
 `Action`, and the server result under `Observation`. The model receives that result
-before selecting its next action. The same model then checks its draft against
-the verified eligibility decision and any review receipt. If the draft needs work,
-the model gives specific feedback, rewrites it, and checks the revision. Each pass
-sees the original request, earlier drafts, and feedback. Refinement runs without tools.
+before selecting its next action. After the investigation, a dedicated model call
+condenses the public trace into four or five sentences. Each reflection pass sees the
+summary, the verified tool decision, the original request, and the drafts and feedback.
+If the draft needs work, the model gives specific feedback, rewrites it, and checks the
+revision. Summarization and refinement run without tools. If the summarizer fails or
+returns an invalid summary, the agent returns the verified tool decision.
 If no draft passes after three rewrites, the agent returns the verified decision.
 Pass `--max-revisions 1` to allow one rewrite or `--max-revisions 0` to check
 the original draft without rewriting it. Approvals and denials report eligibility.
@@ -117,10 +120,10 @@ The agent defaults to Foundry. To use OpenRouter directly, set `MODEL_PROVIDER=o
 `OPENROUTER_API_KEY` in `.env`.
 
 Foundry automatically falls back to OpenRouter on transient failures. Set
-`OPENROUTER_API_KEY` in `.env` for the fallback. The agent checks the key and
-model slug when it first needs OpenRouter. A switch sends employee requests,
-public conversation messages, and tool observations to OpenRouter aggregator and its selected
-model provider.
+`OPENROUTER_API_KEY` in `.env` for summarization and fallback. The agent checks the key
+and model slug when it first needs OpenRouter. The summarizer sends the public ReAct trace
+with tool arguments and observations to OpenRouter and its selected model provider. A
+provider switch can also send the employee's request and public conversation history.
 Provider-private reasoning and message IDs are removed from OpenRouter history;
 tool call IDs and completed tool results are preserved. Both providers use `store=false`;
 that flag is not a guarantee of third-party retention policy. Check your organization's
@@ -136,8 +139,8 @@ invalid configuration, invalid/incomplete model output, and cancellation do not 
 failover. The agent stops on fallback failure. A warning reports the provider switch
 without logging credentials or conversation content.
 
-Evaluation CLIs (`evals.run` and `evals.judge`) continue to use Foundry independently;
-the new routing settings apply to `python -m agent`.
+`evals.run` uses Foundry for investigation and reflection and OpenRouter for trace
+summaries. `evals.judge` uses Foundry.
 
 ## Agent evaluation
 

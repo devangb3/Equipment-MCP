@@ -22,6 +22,12 @@ async def unused_tool(name: str, arguments: Item) -> Item:
     raise AssertionError(f"{name} should not be called")
 
 
+async def unused_summary_model(
+    instructions: str, history: list[Item], tools: list[Item]
+) -> list[Item]:
+    raise AssertionError("summarizer should not be called")
+
+
 @pytest.mark.parametrize(
     ("employee_id", "request_text"),
     [(" ", "I need a monitor."), ("S1", " ")],
@@ -37,7 +43,8 @@ def test_blank_employee_or_request_is_rejected(
     with pytest.raises(ValueError, match="Supply an employee ID and a request"):
         asyncio.run(
             run_agent_loop(
-                employee_id, request_text, respond, TOOLS, unused_tool, lambda _: None
+                employee_id, request_text, respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
             )
         )
 
@@ -56,7 +63,8 @@ def test_two_tool_calls_in_one_turn_are_rejected() -> None:
     with pytest.raises(AgentError, match="Expected one tool call per turn"):
         asyncio.run(
             run_agent_loop(
-                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None
+                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
             )
         )
 
@@ -70,7 +78,8 @@ def test_unavailable_tool_is_rejected() -> None:
     with pytest.raises(AgentError, match="Unavailable tool: submit_request"):
         asyncio.run(
             run_agent_loop(
-                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None
+                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
             )
         )
 
@@ -88,7 +97,8 @@ def test_tool_call_without_a_public_purpose_is_rejected(arguments: str) -> None:
     with pytest.raises(AgentError, match="public purpose"):
         asyncio.run(
             run_agent_loop(
-                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None
+                "S1", "I need a monitor.", respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
             )
         )
 
@@ -122,6 +132,7 @@ def test_turn_limit_stops_an_open_investigation(override: int | None) -> None:
                 TOOLS,
                 lookup,
                 lambda _: None,
+                summary_respond=unused_summary_model,
                 **options,
             )
         )
@@ -151,7 +162,10 @@ def test_malformed_arguments_fail_closed(arguments: str) -> None:
 
     with pytest.raises(AgentError, match="Invalid tool arguments"):
         asyncio.run(
-            run_agent_loop("S1", "monitor", respond, TOOLS, unused_tool, lambda _: None)
+            run_agent_loop(
+                "S1", "monitor", respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
+            )
         )
 
 
@@ -168,5 +182,8 @@ def test_invalid_action_envelope_is_rejected(field: str, value: object) -> None:
 
     with pytest.raises(AgentError, match="Invalid tool call"):
         asyncio.run(
-            run_agent_loop("S1", "monitor", respond, TOOLS, unused_tool, lambda _: None)
+            run_agent_loop(
+                "S1", "monitor", respond, TOOLS, unused_tool, lambda _: None,
+                summary_respond=unused_summary_model,
+            )
         )

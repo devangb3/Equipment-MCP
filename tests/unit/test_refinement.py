@@ -8,7 +8,7 @@ from agent.refinement import FEEDBACK, REVISE, reflect
 
 
 def test_revisions_keep_feedback_and_recheck_the_latest_draft() -> None:
-    investigation = ['Observation: {"decision": "approve", "reason": "First issue"}']
+    summary = "The eligibility check approved the first monitor issue."
     replies = iter(
         [
             "Remove the delivery promise.",
@@ -39,7 +39,7 @@ def test_revisions_keep_feedback_and_recheck_the_latest_draft() -> None:
             "Approved. First issue.",
             respond,
             lambda _: None,
-            investigation=investigation,
+            summary=summary,
         )
     )
 
@@ -55,7 +55,7 @@ def test_revisions_keep_feedback_and_recheck_the_latest_draft() -> None:
         {
             "request": "My first monitor",
             "verified_decision": "Approved. First issue.",
-            "investigation": investigation,
+            "investigation_summary": summary,
             "attempts": [
                 {"draft": "Ships today.", "feedback": "Remove the delivery promise."},
                 {"draft": "Approved.", "feedback": "Explain the reason."},
@@ -86,7 +86,7 @@ def test_persistently_rejected_revisions_return_verified_decision(
             "Review R1.",
             respond,
             lambda _: None,
-            investigation=[],
+            summary="The referral tool returned review case R1.",
             **options,
         )
     )

@@ -15,8 +15,10 @@ from mcp.server.fastmcp import FastMCP
 
 from agent.__main__ import run
 from agent.foundry import Foundry
+from agent.openrouter import OpenRouter
 from agent.provider import Item
 from agent.refinement import FEEDBACK, REVISE
+from agent.summarization import INSTRUCTIONS as SUMMARY_INSTRUCTIONS
 from evals import run as eval_run
 from evals.cases import CASES_BY_ID
 from evals.judge import INSTRUCTIONS as JUDGE_INSTRUCTIONS
@@ -34,6 +36,14 @@ class FixtureModel:
     async def respond(
         self, instructions: str, history: list[Item], tools: list[Item]
     ) -> list[Item]:
+        if instructions == SUMMARY_INSTRUCTIONS:
+            sentences = [
+                "The agent looked up the employee.",
+                "It checked eligibility for the requested item.",
+                "The eligibility tool returned a decision.",
+                "The agent prepared an employee response.",
+            ]
+            return message(json.dumps({"sentences": sentences}))
         if instructions in (FEEDBACK, REVISE):
             context = json.loads(str(history[0]["content"]))
             attempt = context["attempts"][-1]
@@ -144,7 +154,9 @@ async def test_agent_outcome(
                 (f"{date.today().year}-01-01",),
             )
 
-    answer = await run(equipment_url, employee, request_text, model.respond)
+    answer = await run(
+        equipment_url, employee, request_text, model.respond, summary_respond=model.respond
+    )
     print(f"Final: {answer}")
 
     with sqlite3.connect(database) as db:
@@ -164,28 +176,73 @@ async def test_agent_outcome(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
-async def test_draft_before_referral_files_one_review(
-    equipment_url: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("summary_size", [4, 5, 3, None])
+async def test_summary_includes_the_recovered_review_without_refiling(
+    equipment_url: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    summary_size: int | None,
 ) -> None:
     request = "Please refresh my laptop."
     model = FixtureModel("laptop", "routine")
+    sentences = [
+        "The agent looked up the employee's equipment.",
+        "It checked the laptop refresh policy.",
+        "The missing issue date required human review.",
+        "The loop recovered by opening review case R1.",
+        "The referral tool confirmed the case ID.",
+    ][:summary_size]
+    summary_inputs: list[tuple[str, list[Item], list[Item]]] = []
+    reflection_summaries: list[str] = []
+
+    async def summarize(
+        instructions: str, history: list[Item], tools: list[Item]
+    ) -> list[Item]:
+        summary_inputs.append((instructions, history, tools))
+        if summary_size is None:
+            raise httpx.ReadTimeout("summary provider timed out")
+        return message(json.dumps({"sentences": sentences}))
 
     async def respond(
         instructions: str, history: list[Item], tools: list[Item]
     ) -> list[Item]:
+        if instructions in (FEEDBACK, REVISE):
+            packet = json.loads(str(history[0]["content"]))
+            reflection_summaries.append(packet["investigation_summary"])
         output = await model.respond(instructions, history, tools)
         if output[0].get("name") == "flag_for_human_review":
             return message("Your request needs human review.")
         return output
 
-    answer = await run(equipment_url, "M2", request, respond)
+    answer = await run(equipment_url, "M2", request, respond, summary_respond=summarize)
 
     with sqlite3.connect(tmp_path / "equipment.sqlite3") as db:
         cases = db.execute("SELECT employee_id, request, reason FROM human_review").fetchall()
-    assert (answer, cases, "Recovery:" in capsys.readouterr().out) == (
+    [(instructions, history, tools)] = summary_inputs
+    investigation = json.loads(str(history[0]["content"]))["investigation"]
+    trace = capsys.readouterr().out
+    summary = " ".join(sentences)
+    valid_summary = summary_size in (4, 5)
+    assert (
+        answer,
+        cases,
+        instructions,
+        tools,
+        investigation[-1],
+        "Recovery:" in investigation[-2] and "Recovery:" in trace,
+        f"Summary: {summary}" in trace,
+        "Trace summary unavailable." in trace,
+        reflection_summaries,
+    ) == (
         "Referred for human review (R1). Missing laptop issue date.",
         [("M2", request, "Missing laptop issue date")],
+        SUMMARY_INSTRUCTIONS,
+        [],
+        'Observation: {"result": "R1"}',
         True,
+        valid_summary,
+        not valid_summary,
+        [summary] * 3 if valid_summary else [],
     )
 
 
@@ -205,6 +262,8 @@ async def test_eval_command_saves_one_graded_artifact(
     monkeypatch.setenv("FOUNDRY_BASE_URL", "https://foundry.example")
     monkeypatch.setenv("FOUNDRY_MODEL", "agent")
     monkeypatch.setenv("FOUNDRY_API_KEY", "test-key")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    summary_calls: list[str] = []
 
     async def respond(
         self: Foundry, instructions: str, history: list[Item], tools: list[Item]
@@ -227,7 +286,14 @@ async def test_eval_command_saves_one_graded_artifact(
         }
         return message(json.dumps(verdict))
 
+    async def openrouter_respond(
+        self: OpenRouter, instructions: str, history: list[Item], tools: list[Item]
+    ) -> list[Item]:
+        summary_calls.append(instructions)
+        return await model.respond(instructions, history, tools)
+
     monkeypatch.setattr(Foundry, "respond", respond)
+    monkeypatch.setattr(OpenRouter, "respond", openrouter_respond)
 
     exit_code = 0
     try:
@@ -246,6 +312,7 @@ async def test_eval_command_saves_one_graded_artifact(
         grade["verdict"]["response"]["evidence"],
         grade["passed"],
         exit_code,
+        summary_calls,
     ) == (
         ".jsonl",
         case.id,
@@ -254,6 +321,7 @@ async def test_eval_command_saves_one_graded_artifact(
         record["final"],
         passes,
         0 if passes else 1,
+        [SUMMARY_INSTRUCTIONS],
     )
 
 
@@ -270,6 +338,7 @@ async def test_eval_records_foundry_error_and_continues(
     agent = Foundry("https://foundry.example/openai/v1/responses", "agent", "test-key")
     fixture = FixtureModel(second.expected.item, "routine")
     fail_next = True
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
     async def reply(request: httpx.Request) -> httpx.Response:
         nonlocal fail_next
@@ -351,7 +420,11 @@ async def test_failover_after_saved_referral_does_not_create_a_second_case(
     router = Failover(primary, fixture.respond)
 
     answer = await run(
-        equipment_url, "M1", "I want to keep my laptop and add another.", router.respond
+        equipment_url,
+        "M1",
+        "I want to keep my laptop and add another.",
+        router.respond,
+        summary_respond=fixture.respond,
     )
 
     with sqlite3.connect(tmp_path / "equipment.sqlite3") as db:
@@ -369,13 +442,13 @@ async def test_http_provider_failover_preserves_tool_receipts(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent.openrouter import OpenRouter
     from agent.providers import Failover
 
     case = CASES_BY_ID["ledger-c"]
     services = eval_run.prepare(case, tmp_path / "equipment.sqlite3")
     fixture = FixtureModel(case.expected.item, "routine")
     provider_calls: list[str] = []
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
     async def reply(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)

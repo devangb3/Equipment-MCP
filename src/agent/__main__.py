@@ -13,7 +13,7 @@ from .client import bind_call, discover
 from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
 from .loop import run_agent_loop
 from .provider import AgentError, Respond
-from .providers import configured_model
+from .providers import configured_model, respond_with_openrouter
 
 
 async def run(
@@ -22,6 +22,7 @@ async def run(
     request: str,
     respond: Respond,
     *,
+    summary_respond: Respond = respond_with_openrouter,
     max_turns: int = DEFAULT_MAX_TURNS,
     max_revisions: int = DEFAULT_MAX_REVISIONS,
 ) -> str:
@@ -39,6 +40,7 @@ async def run(
                 respond,
                 tools,
                 bind_call(session),
+                summary_respond=summary_respond,
                 max_turns=max_turns,
                 max_revisions=max_revisions,
             )
