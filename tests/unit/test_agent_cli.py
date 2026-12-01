@@ -40,6 +40,10 @@ def test_cli_forwards_request_and_prints_the_answer(
             "I need my first monitor.",
             "--url",
             "http://127.0.0.1:43999/mcp",
+            "--max-turns",
+            "15",
+            "--max-revisions",
+            "1",
         ],
     )
     monkeypatch.setattr(Foundry, "from_env", lambda: model)
@@ -59,6 +63,8 @@ def test_cli_forwards_request_and_prints_the_answer(
                 "S1",
                 "I need my first monitor.",
                 model.respond,
+                max_turns=15,
+                max_revisions=1,
             )
         ],
         "Final: Approved. First monitor issue.\n",
@@ -78,7 +84,15 @@ def test_cli_exits_when_the_equipment_server_is_down(
         ),
     )
 
-    async def down(url: str, employee_id: str, request: str, respond: object) -> str:
+    async def down(
+        url: str,
+        employee_id: str,
+        request: str,
+        respond: object,
+        *,
+        max_turns: int,
+        max_revisions: int,
+    ) -> str:
         raise httpx.ConnectError("Connection refused")
 
     monkeypatch.setattr("agent.__main__.run", down)

@@ -87,14 +87,20 @@ In a second terminal, supply the employee ID and the request in their own words.
 uv run --locked --env-file .env python -m agent S1 "I need my first monitor."
 ```
 
+The ReAct loop defaults to 10 turns. Pass `--max-turns 15` to override the
+limit for one run. The flag accepts positive integers and applies only to the
+investigation loop.
+
 Each turn prints the model's brief action purpose under `Thought`, the MCP call under
 `Action`, and the server result under `Observation`. The model receives that result
 before selecting its next action. The same model then checks its draft against
 the verified eligibility decision and any review receipt. If the draft needs work,
 the model gives specific feedback, rewrites it, and checks the revision. Each pass
 sees the original request, earlier drafts, and feedback. Refinement runs without tools.
-After three unsuccessful rewrites the agent returns the verified decision. Approvals and denials report
-eligibility. An escalation opens a case and returns its ID.
+If no draft passes after three rewrites, the agent returns the verified decision.
+Pass `--max-revisions 1` to allow one rewrite or `--max-revisions 0` to check
+the original draft without rewriting it. Approvals and denials report eligibility.
+An escalation opens a case and returns its ID.
 
 To see the approval, denial, and escalation traces without credentials, run the
 integration scenarios. They use scripted model responses, a running MCP server,

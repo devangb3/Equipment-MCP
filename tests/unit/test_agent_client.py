@@ -77,12 +77,12 @@ def test_discover_follows_the_cursor_and_requires_purpose_for_every_tool() -> No
 
     assert (observed, session.cursors) == (
         [
-            ("get_employee_info", ["employee_id", "purpose"], "string"),
+            ("get_employee_info", ["purpose"], "string"),
             ("get_policy_limits", ["role", "purpose"], "string"),
-            ("check_request_eligibility", ["employee_id", "item", "purpose"], "string"),
+            ("check_request_eligibility", ["item", "purpose"], "string"),
             (
                 "flag_for_human_review",
-                ["employee_id", "request", "reason", "purpose"],
+                ["request", "reason", "purpose"],
                 "string",
             ),
         ],
@@ -128,3 +128,24 @@ def test_tool_without_structured_content_is_rejected() -> None:
         AgentError, match="get_employee_info returned no structured result"
     ):
         asyncio.run(execute_tool(cast(ClientSession, session), "get_employee_info", {}))
+
+
+def test_discovery_rejects_cyclic_pagination() -> None:
+    session = ToolSession(
+        [
+            ListToolsResult(tools=[], nextCursor="same"),
+            ListToolsResult(tools=[], nextCursor="same"),
+        ]
+    )
+
+    with pytest.raises(AgentError, match="pagination"):
+        asyncio.run(discover(cast(ClientSession, session)))
+
+
+def test_discovery_rejects_duplicate_tool_names() -> None:
+    session = ToolSession(
+        [ListToolsResult(tools=[tool("get_employee_info"), tool("get_employee_info")])]
+    )
+
+    with pytest.raises(AgentError, match="Duplicate tool"):
+        asyncio.run(discover(cast(ClientSession, session)))
