@@ -3,7 +3,8 @@ import json
 import httpx
 import pytest
 
-from agent.foundry import AgentError, Foundry, Item, message_text
+from agent.foundry import Foundry
+from agent.provider import AgentError, Item, message_text
 
 
 def test_foundry_rejects_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -158,7 +159,7 @@ async def test_foundry_rejects_an_incomplete_response(
     ],
 )
 def test_message_text_rejects_output_without_response_text(output: list[Item]) -> None:
-    with pytest.raises(AgentError, match="Foundry returned no response text"):
+    with pytest.raises(AgentError, match="The model returned no response text"):
         message_text(output)
 
 

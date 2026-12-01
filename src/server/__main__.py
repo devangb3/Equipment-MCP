@@ -1,14 +1,63 @@
 import argparse
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
+from opentelemetry.trace import SpanKind
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from starlette.applications import Starlette
+
+from equipment_telemetry import configure, flush, operation, record_value
 
 from .database import initialize
 from .services import EquipmentRequests
 
 
+class EquipmentMCP(FastMCP):
+    def streamable_http_app(self) -> Starlette:
+        app = super().streamable_http_app()
+        lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def flush_on_shutdown(application: Starlette):
+            try:
+                async with lifespan(application) as state:
+                    yield state
+            finally:
+                # Uvicorn can re-raise SIGTERM before Python runs atexit hooks.
+                flush()
+
+        app.router.lifespan_context = flush_on_shutdown
+        return app
+
+    async def call_tool(self, name: str, arguments: dict[str, object]):
+        meta = self.get_context().request_context.meta
+        carrier = (
+            {
+                key: value
+                for key, value in (meta.model_extra or {}).items()
+                if key in ("traceparent", "tracestate") and isinstance(value, str)
+            }
+            if meta
+            else {}
+        )
+        parent = TraceContextTextMapPropagator().extract(carrier)
+        with operation(
+            "mcp.execute",
+            "TOOL",
+            kind=SpanKind.SERVER,
+            parent=parent,
+            attributes={"tool.name": name},
+        ) as span:
+            record_value(span, "input", arguments)
+            result = await super().call_tool(name, arguments)
+            # FastMCP returns both text blocks and a structured value for typed tools.
+            record_value(span, "output", result[1] if isinstance(result, tuple) else result)
+            return result
+
+
 def create_server(requests: EquipmentRequests, port: int = 43817) -> FastMCP:
-    mcp = FastMCP("Equipment requests", port=port, stateless_http=True)
+    mcp = EquipmentMCP("Equipment requests", port=port, stateless_http=True)
     mcp.tool(
         title="Look up employee equipment",
         description=(
@@ -63,6 +112,7 @@ def main() -> None:
     parser.add_argument("--database", type=Path, default=Path("equipment.sqlite3"))
     parser.add_argument("--port", type=int, default=43817)
     args = parser.parse_args()
+    configure("equipment-server")
     initialize(args.database)
     requests = EquipmentRequests(args.database)
     create_server(requests, args.port).run(transport="streamable-http")

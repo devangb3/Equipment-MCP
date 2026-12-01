@@ -4,9 +4,13 @@ from functools import partial
 
 from mcp import ClientSession
 from mcp.types import PaginatedRequestParams, TextContent
+from opentelemetry.trace import SpanKind, StatusCode
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-from .foundry import AgentError, Item
+from equipment_telemetry import operation, record_value
+
 from .loop import CallTool
+from .provider import AgentError, Item
 
 TOOLS = {
     "get_employee_info",
@@ -71,14 +75,21 @@ def bind_call(session: ClientSession) -> CallTool:
 
 
 async def execute_tool(session: ClientSession, name: str, arguments: Item) -> Item:
-    result = await session.call_tool(name, arguments)
-    if result.isError:
-        detail = " ".join(
-            block.text for block in result.content if isinstance(block, TextContent)
-        )
-        if name == "flag_for_human_review":
-            raise AgentError(f"Review was not confirmed: {detail}")
-        return {"error": detail}
-    if result.structuredContent is None:
-        raise AgentError(f"{name} returned no structured result.")
-    return result.structuredContent
+    with operation(f"mcp.call.{name}", "TOOL", kind=SpanKind.CLIENT) as span:
+        record_value(span, "input", arguments)
+        carrier: dict[str, str] = {}
+        TraceContextTextMapPropagator().inject(carrier)
+        result = await session.call_tool(name, arguments, meta=carrier or None)
+        if result.isError:
+            span.set_status(StatusCode.ERROR, "Tool error")
+            detail = " ".join(
+                block.text for block in result.content if isinstance(block, TextContent)
+            )
+            record_value(span, "output", {"error": detail})
+            if name == "flag_for_human_review":
+                raise AgentError(f"Review was not confirmed: {detail}")
+            return {"error": detail}
+        if result.structuredContent is None:
+            raise AgentError(f"{name} returned no structured result.")
+        record_value(span, "output", result.structuredContent)
+        return result.structuredContent

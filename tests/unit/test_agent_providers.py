@@ -5,8 +5,9 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from agent.foundry import AgentError, Item, ProviderUnavailable
-from agent.providers import Failover, OpenRouter, configured_model, portable_history
+from agent.openrouter import OpenRouter, portable_history
+from agent.provider import AgentError, Item, ProviderUnavailable
+from agent.providers import Failover, configured_model
 
 OUTPUT: list[Item] = [
     {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
@@ -232,9 +233,9 @@ def test_openrouter_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_openrouter_requires_model_in_code(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENROUTER_API_KEY", "key")
     monkeypatch.setenv("OPENROUTER_MODEL", "ignored/model")
-    monkeypatch.setattr("agent.providers.OPENROUTER_MODEL", "")
+    monkeypatch.setattr("agent.openrouter.OPENROUTER_MODEL", "")
 
-    with pytest.raises(ValueError, match="src/agent/providers.py"):
+    with pytest.raises(ValueError, match="src/agent/openrouter.py"):
         OpenRouter.from_env()
 
 
@@ -253,7 +254,7 @@ def test_provider_configuration(
     monkeypatch.setenv("FOUNDRY_API_KEY", "key")
     monkeypatch.setenv("FOUNDRY_MODEL", "deployment")
     monkeypatch.setenv("OPENROUTER_API_KEY", "key")
-    monkeypatch.setattr("agent.providers.OPENROUTER_MODEL", "vendor/model")
+    monkeypatch.setattr("agent.openrouter.OPENROUTER_MODEL", "vendor/model")
 
     model = configured_model()
 

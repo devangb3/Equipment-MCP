@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from server.models.requests import Eligibility
 
-from .foundry import AgentError, Item
+from .provider import AgentError, Item
 
 
 @dataclass

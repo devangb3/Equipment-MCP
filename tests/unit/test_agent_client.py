@@ -12,7 +12,7 @@ from mcp.types import (
 )
 
 from agent.client import discover, execute_tool
-from agent.foundry import AgentError, Item
+from agent.provider import AgentError, Item
 
 
 def tool(name: str, *required: str) -> Tool:
@@ -39,7 +39,14 @@ class ToolSession:
         self.cursors.append(params.cursor)
         return self.pages.pop(0)
 
-    async def call_tool(self, name: str, arguments: Item) -> CallToolResult:
+    async def call_tool(
+        self,
+        _name: str,
+        _arguments: Item,
+        *,
+        meta: dict[str, str] | None = None,
+    ) -> CallToolResult:
+        _ = meta
         if self.result is None:
             raise AssertionError("tool result was not arranged")
         return self.result

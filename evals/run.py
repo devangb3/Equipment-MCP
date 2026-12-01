@@ -13,12 +13,14 @@ from typing import TextIO, get_args
 
 import httpx
 from mcp.shared.memory import create_connected_server_and_client_session
+from opentelemetry.trace import StatusCode
 
 from agent.__main__ import describe_failure
 from agent.client import bind_call, discover
-from agent.foundry import AgentError, Foundry, Item
+from agent.foundry import Foundry
 from agent.loop import run_agent_loop
-from agent.refinement import Respond
+from agent.provider import AgentError, Item, Respond
+from equipment_telemetry import configure, operation, record_value
 from server.__main__ import create_server
 from server.database import connect, initialize
 from server.models.requests import Eligibility, Intent
@@ -128,22 +130,36 @@ async def run_cases(
 ) -> int:
     failures = 0
     for case in cases:
-        with TemporaryDirectory() as folder:
-            services = prepare(case, Path(folder) / "equipment.sqlite3")
-            validate(case, services)
-            if agent is None:
-                print(f"{case.id}: validated", file=output)
-                continue
-            result = await capture(case, services, agent.respond)
-        if judge is None:
-            failures += int("error" in result)
-        else:
-            score = await grade(
-                case, Run.model_validate(result), judge.respond, judge.model
-            )
-            result["grade"] = score.model_dump(mode="json")
-            failures += int(not score.passed)
-        print(json.dumps(result), file=output, flush=True)
+        with operation(f"eval.{case.id}", "CHAIN", attributes={"eval.case.id": case.id}) as span:
+            record_value(span, "input", case.input.model_dump())
+            with TemporaryDirectory() as folder:
+                services = prepare(case, Path(folder) / "equipment.sqlite3")
+                validate(case, services)
+                if agent is None:
+                    span.set_attribute("eval.outcome", "validated")
+                    print(f"{case.id}: validated", file=output)
+                    continue
+                with operation("equipment.request", "AGENT") as request_span:
+                    record_value(request_span, "input", case.input.model_dump())
+                    result = await capture(case, services, agent.respond)
+                    record_value(request_span, "output", result.get("error", result.get("final")))
+                    if "error" in result:
+                        request_span.set_status(StatusCode.ERROR, "Capture failed")
+            failed = "error" in result
+            if judge is not None:
+                score = await grade(
+                    case, Run.model_validate(result), judge.respond, judge.model
+                )
+                result["grade"] = score.model_dump(mode="json")
+                failed = not score.passed
+            span.set_attribute("eval.outcome", "failed" if failed else "passed")
+            if failed:
+                span.set_status(StatusCode.ERROR, "Evaluation failed")
+            record_value(span, "output", {key: result[key] for key in ("final", "error", "grade") if key in result})
+            if span.is_recording():
+                result["trace_id"] = format(span.get_span_context().trace_id, "032x")
+            failures += int(failed)
+            print(json.dumps(result), file=output, flush=True)
     return failures
 
 
@@ -173,6 +189,7 @@ async def main() -> None:
         agent = Foundry.from_env() if args.mode != "validate" else None
     except ValueError as error:
         parser.error(str(error))
+    configure("equipment-evals")
     if args.mode == "run":
         assert agent is not None
         judge = replace(agent, model=args.judge_model) if args.judge_model else agent

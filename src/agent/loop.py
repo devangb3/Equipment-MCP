@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
 from .evidence import Evidence
-from .foundry import AgentError, Item, message_text
-from .refinement import Respond, reflect
+from .provider import AgentError, Item, Respond, message_text
+from .refinement import reflect
 
 type CallTool = Callable[[str, Item], Awaitable[Item]]
 INSTRUCTIONS = """Investigate this single equipment request using one tool per turn.

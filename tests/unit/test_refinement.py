@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from agent.foundry import Item
+from agent.provider import Item
 from agent.refinement import FEEDBACK, REVISE, reflect
 
 

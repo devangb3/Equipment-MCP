@@ -7,10 +7,12 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from equipment_telemetry import configure, operation, record_value
+
 from .client import bind_call, discover
 from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
-from .foundry import AgentError
-from .loop import Respond, run_agent_loop
+from .loop import run_agent_loop
+from .provider import AgentError, Respond
 from .providers import configured_model
 
 
@@ -23,21 +25,25 @@ async def run(
     max_turns: int = DEFAULT_MAX_TURNS,
     max_revisions: int = DEFAULT_MAX_REVISIONS,
 ) -> str:
-    async with (
-        streamable_http_client(url) as (reader, writer, _),
-        ClientSession(reader, writer) as session,
-    ):
-        await session.initialize()
-        tools = await discover(session)
-        return await run_agent_loop(
-            employee_id,
-            request,
-            respond,
-            tools,
-            bind_call(session),
-            max_turns=max_turns,
-            max_revisions=max_revisions,
-        )
+    with operation("equipment.request", "AGENT") as span:
+        record_value(span, "input", {"employee_id": employee_id, "request": request})
+        async with (
+            streamable_http_client(url) as (reader, writer, _),
+            ClientSession(reader, writer) as session,
+        ):
+            await session.initialize()
+            tools = await discover(session)
+            answer = await run_agent_loop(
+                employee_id,
+                request,
+                respond,
+                tools,
+                bind_call(session),
+                max_turns=max_turns,
+                max_revisions=max_revisions,
+            )
+            record_value(span, "output", answer)
+            return answer
 
 
 def describe_failure(error: Exception) -> str:
@@ -74,6 +80,7 @@ def main() -> None:
         parser.error("--max-turns must be a positive integer")
     if args.max_revisions < 0:
         parser.error("--max-revisions must be a non-negative integer")
+    configure("equipment-agent")
     try:
         model = configured_model()
         answer = asyncio.run(

@@ -14,6 +14,19 @@ The command writes a single timestamped JSONL file to `evals/results/`. Each lin
 
 Use the [local results viewer](ui/README.md) to browse agent trajectories and grades together.
 
+## View eval traces in Phoenix
+
+Start Phoenix with `docker compose up -d phoenix` and set
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:6006/v1/traces` in
+your local `.env`. Run the usual eval command above, then open
+[Phoenix](http://127.0.0.1:6006) and select **equipment-mcp**. Each case has
+its own trace named after its ID, such as `eval.ledger-a`. Expand
+`equipment.request` to inspect agent model calls, MCP tools and reflection,
+or `eval.judge` to inspect grading. In the span details, **Input** and **Output**
+show model prompts and replies, tool arguments and employee records, or the judge verdict. Each traced JSONL result includes a
+`trace_id` for finding that exact run. Capture mode omits grading, and
+validate mode records fixture validation only.
+
 ## CI
 
 The [CI workflow](../.github/workflows/ci.yml) runs on every push and pull request. The **test** job installs Python 3.12 with `uv`, syncs locked dependencies, then runs `ruff check`, `ty check`, and `pytest`. The **container** job builds the project image and runs the same pytest suite inside Docker with `network_mode: none`,
