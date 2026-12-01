@@ -9,7 +9,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from .client import bind_call, discover
 from .config import DEFAULT_MAX_REVISIONS, DEFAULT_MAX_TURNS
-from .foundry import AgentError, Foundry
+from .foundry import AgentError
 from .loop import Respond, run_agent_loop
 from .providers import configured_model
 
