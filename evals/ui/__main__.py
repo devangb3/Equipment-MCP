@@ -6,6 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from evals.cases import CASES
+
 UI = Path(__file__).resolve().parent
 RESULTS = UI.parent / "results"
 ASSETS = {
@@ -47,6 +49,11 @@ class Viewer(BaseHTTPRequestHandler):
             if route in ASSETS:
                 filename, media_type = ASSETS[route]
                 self.send_content((UI / filename).read_bytes(), media_type)
+            elif route == "/api/expectations":
+                expectations = {
+                    case.id: case.expected.model_dump(mode="json") for case in CASES
+                }
+                self.send_content(json.dumps(expectations).encode(), "application/json")
             elif route == "/api/files":
                 self.send_content(
                     json.dumps(list_results()).encode(), "application/json"

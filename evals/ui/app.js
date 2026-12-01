@@ -7,6 +7,7 @@ const ui = Object.fromEntries(
 
 const state = { files: [], name: null, records: [], selected: null, raw: false, request: 0 };
 const labels = { passed: "Passed", failed: "Failed", error: "Error" };
+let expectations = null;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -148,9 +149,12 @@ function updateFileSelection() {
 async function refreshFiles() {
   const request = ++state.request;
   try {
-    const response = await fetchResult("/api/files");
-    const files = await response.json();
+    const [files, definitions] = await Promise.all([
+      fetchResult("/api/files").then((response) => response.json()),
+      fetchResult("/api/expectations").then((response) => response.json()).catch(() => null),
+    ]);
     if (request !== state.request) return;
+    expectations = definitions && new Map(Object.entries(definitions));
     state.files = files;
     renderFiles();
     const file = files.find(({ name }) => name === state.name) ?? files[0];
@@ -300,6 +304,7 @@ function selectRecord(index) {
     request.append(element("p", "prose", value.input.request));
     addSection("Employee request", request);
   }
+  if (isRun || isGrade) showExpected(value?.id);
   if (value?.final) addSection("Final response", element("p", "prose response", value.final));
   if (score?.verdict) {
     const { case_rubric: rubric, ...shared } = score.verdict;
@@ -325,6 +330,38 @@ function selectRecord(index) {
   } else {
     ui.record.append(json);
   }
+}
+
+function showExpected(caseId) {
+  const expected = expectations?.get(caseId);
+  const content = element("div");
+  if (expected) {
+    content.className = "expected-card";
+    const facts = element("dl", "expected-facts");
+    const fields = [
+      ["Item", expected.item],
+      ["Decision", label(expected.decision)],
+      ["Reason", expected.reason],
+      ["Next eligible date", expected.next_eligible_date ?? "None"],
+    ];
+    if (expected.item_aliases.length) fields.push(["Accepted aliases", expected.item_aliases.join(", ")]);
+    for (const [name, value] of fields) {
+      const detail = element("dd", "prose", value);
+      if (name === "Decision") detail.classList.add("decision", expected.decision);
+      facts.append(element("dt", "", name), detail);
+    }
+    const questions = element("ul", "expected-rubric");
+    for (const question of Object.values(expected.rubric)) {
+      questions.append(element("li", "prose", question));
+    }
+    content.append(facts, questions);
+  } else {
+    const message = expectations
+      ? `No current case definition for ${caseId ?? "this record"}.`
+      : "Couldn’t load case definitions. Restart the eval viewer and select Refresh files.";
+    content.append(element("p", "quiet", message));
+  }
+  addSection("Expected outcome · current case definition", content);
 }
 
 function addSection(title, content) {
