@@ -4,7 +4,7 @@ from typing import Literal
 import pytest
 
 from agent.evidence import Evidence
-from agent.foundry import AgentError
+from agent.foundry import AgentError, Item
 from server.models.requests import Eligibility
 
 TODAY = date(2026, 5, 10)
@@ -38,6 +38,15 @@ def test_denial_without_a_next_eligible_date_is_rejected() -> None:
 
     with pytest.raises(AgentError, match="next eligible date"):
         evidence.verified_response()
+
+
+@pytest.mark.parametrize("model_args", [{}, {"employee_id": "M1"}], ids=["omitted", "conflicting"])
+def test_lookup_uses_the_requesters_employee_id(model_args: Item) -> None:
+    args = model_args.copy()
+
+    Evidence().bind("get_employee_info", args, "S1", "I need a monitor.")
+
+    assert args == {"employee_id": "S1"}
 
 
 @pytest.mark.parametrize(

@@ -77,12 +77,12 @@ def test_discover_follows_the_cursor_and_requires_purpose_for_every_tool() -> No
 
     assert (observed, session.cursors) == (
         [
-            ("get_employee_info", ["employee_id", "purpose"], "string"),
+            ("get_employee_info", ["purpose"], "string"),
             ("get_policy_limits", ["role", "purpose"], "string"),
-            ("check_request_eligibility", ["employee_id", "item", "purpose"], "string"),
+            ("check_request_eligibility", ["item", "purpose"], "string"),
             (
                 "flag_for_human_review",
-                ["employee_id", "request", "reason", "purpose"],
+                ["request", "reason", "purpose"],
                 "string",
             ),
         ],

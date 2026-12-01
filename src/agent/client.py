@@ -37,10 +37,12 @@ async def discover(session: ClientSession) -> list[Item]:
                     "description": "Brief public description of what this action checks.",
                 },
             }
+            properties.pop("employee_id", None)
+            required = [key for key in schema.get("required", []) if key != "employee_id"]
             parameters = {
                 **schema,
                 "properties": properties,
-                "required": [*schema.get("required", []), "purpose"],
+                "required": [*required, "purpose"],
             }
             definitions.append(
                 {

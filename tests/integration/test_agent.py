@@ -50,14 +50,13 @@ class FixtureModel:
         else:
             previous = None
         if previous is None:
-            name, args = "get_employee_info", {"employee_id": request["employee_id"]}
+            name, args = "get_employee_info", {}
         elif previous == "get_employee_info" and "role" in observation:
             name, args = "get_policy_limits", {"role": observation["role"]}
         elif previous in ("get_employee_info", "get_policy_limits"):
             name, args = (
                 "check_request_eligibility",
                 {
-                    "employee_id": request["employee_id"],
                     "item": self.item,
                     "intent": self.intent,
                 },
@@ -66,7 +65,6 @@ class FixtureModel:
             name, args = (
                 "flag_for_human_review",
                 {
-                    "employee_id": request["employee_id"],
                     "request": request["request"],
                     "reason": observation["reason"],
                 },
